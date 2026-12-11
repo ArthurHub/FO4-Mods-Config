@@ -1,3 +1,7 @@
+## v1.2.1
+
+- An MCM mod that applies its settings as MCM's menu closes now applies your changes as you minimize the menu, so you see them in the game before you Keep. Revert after that puts the old values back in the game too.
+
 ## v1.2.0
 
 - **Translations:** the menu comes in German, French, Spanish, Italian, Polish, Brazilian Portuguese, Russian, Japanese, Chinese (Traditional and Simplified) and Korean too. It follows your game's language where it has a translation, and **Language**, on the menu's own front page, picks another. A translation is a file in `Data\Interface\Translations`, `ModsConfigFO4VR_<language>.txt` (`ModsConfigFO4_<language>.txt` in flat Fallout 4): [Translating the Menu](translating.md).

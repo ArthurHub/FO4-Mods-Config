@@ -15,7 +15,7 @@ else()
   set(FRIENDLY_NAME "Mods Config FO4 VR")
   set(GAME_DATA_DIR "mod-vr")
 endif()
-set(VERSION 1.2.0)
+set(VERSION 1.2.1)
 
 message(">>> Start build for '${NAME}' v${VERSION}")
 

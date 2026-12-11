@@ -1384,6 +1384,133 @@ TEST_CASE("McmStore: a mod that is shown and left sends MCM's events of it")
     CHECK(events.sent.empty());
 }
 
+TEST_CASE("McmStore: a minimize tells the scripts that the menu closed, and Restore that it opened")
+{
+    auto globals = someGlobals();
+    TestEvents events;
+    McmStore store;
+    store.menuOpened();
+    store.open(model::Mod{ .name = "MyMod", .displayName = {}, .frontPage = {}, .pages = {} });
+    events.sent.clear();
+
+    // once each, as a minimized menu can be minimized again
+    store.menuMinimized();
+    store.menuMinimized();
+    CHECK(events.sent == Events{ "OnMCMClose" });
+    events.sent.clear();
+    store.menuRestored();
+    store.menuRestored();
+    CHECK(events.sent == Events{ "OnMCMOpen" });
+
+    // a menu that closes minimized was told closed already
+    store.menuMinimized();
+    events.sent.clear();
+    store.close();
+    store.menuClosed();
+    CHECK(events.sent == Events{ "OnMCMMenuClose|MyMod" });
+
+    // and a menu opened again is told closed as it closes
+    store.menuOpened();
+    events.sent.clear();
+    store.menuClosed();
+    CHECK(events.sent == Events{ "OnMCMClose" });
+}
+
+TEST_CASE("McmStore: a Revert after a minimize tells the scripts that the menu closed and opened, so they apply the values set back")
+{
+    auto globals = someGlobals();
+    TestEvents events;
+    McmStore store;
+    store.menuOpened();
+    store.open(model::Mod{ .name = "MyMod", .displayName = {}, .frontPage = {}, .pages = {} });
+    const auto first = globalSetting(SettingType::Switcher, 0x801);
+    const auto second = globalSetting(SettingType::Switcher, 0x800);
+    const Events reopened{ "OnMCMClose", "OnMCMOpen" };
+
+    SECTION("not without a minimize, which had them apply nothing")
+    {
+        CHECK(store.set(first, true));
+        events.sent.clear();
+        store.discard();
+        CHECK(events.sent.empty());
+    }
+
+    SECTION("not with no change as it minimized")
+    {
+        store.menuMinimized();
+        store.menuRestored();
+        CHECK(store.set(first, true));
+        events.sent.clear();
+        store.discard();
+        CHECK(events.sent.empty());
+    }
+
+    SECTION("Revert of every change")
+    {
+        CHECK(store.set(first, true));
+        store.menuMinimized();
+        store.menuRestored();
+        events.sent.clear();
+        store.discard();
+        CHECK(events.sent == reopened);
+
+        // which the scripts applied: the next Revert has nothing of theirs to set back
+        CHECK(store.set(first, true));
+        events.sent.clear();
+        store.discard();
+        CHECK(events.sent.empty());
+    }
+
+    SECTION("Revert of one change, and of the last one")
+    {
+        CHECK(store.set(first, true));
+        CHECK(store.set(second, false));
+        store.menuMinimized();
+        store.menuRestored();
+        events.sent.clear();
+        store.discard(first);
+        CHECK(events.sent == reopened);
+        events.sent.clear();
+        store.discard(second);
+        CHECK(events.sent == reopened);
+        events.sent.clear();
+        CHECK(store.set(first, true));
+        store.discard(first);
+        CHECK(events.sent.empty());
+    }
+
+    SECTION("not after a Save, which they applied")
+    {
+        CHECK(store.set(first, true));
+        store.menuMinimized();
+        store.menuRestored();
+        CHECK(store.save().has_value());
+        CHECK(store.set(first, false));
+        events.sent.clear();
+        store.discard();
+        CHECK(events.sent.empty());
+    }
+
+    SECTION("a Revert or a Save while minimized tells them only that it closed, so it stays closed for them")
+    {
+        CHECK(store.set(first, true));
+        store.menuMinimized();
+        events.sent.clear();
+        store.discard();
+        CHECK(events.sent == Events{ "OnMCMClose" });
+
+        CHECK(store.set(first, true));
+        events.sent.clear();
+        CHECK(store.save().has_value());
+        CHECK(events.sent == Events{ "OnMCMClose" });
+
+        // and its Restore that it opened
+        events.sent.clear();
+        store.menuRestored();
+        CHECK(events.sent == Events{ "OnMCMOpen" });
+    }
+}
+
 TEST_CASE("McmStore: a setting that is set sends MCM's event, with its mod and the id of its row")
 {
     auto globals = someGlobals();
@@ -1644,6 +1771,15 @@ TEST_CASE("McmStore: a color kept in sliders is their r,g,b,a, and a change of i
 
     // a text that is no color sets nothing
     CHECK_FALSE(store.set(color, "red"s));
+
+    // after a minimize, the scripts are told once that the menu closed and opened, for all its parts set back
+    CHECK(store.set(color, "100,200,30,255"s));
+    store.menuMinimized();
+    store.menuRestored();
+    events.sent.clear();
+    store.discard(color);
+    CHECK(std::ranges::count(events.sent, "OnMCMClose"s) == 1);
+    CHECK(events.sent.back() == "OnMCMOpen");
 }
 
 TEST_CASE("McmStore: a color kept in sliders is not available while one of them is not")

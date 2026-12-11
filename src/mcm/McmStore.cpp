@@ -369,16 +369,69 @@ namespace mods_config::mcm
      */
     void McmStore::menuOpened()
     {
+        _minimized = false;
+        _changesApplied = false;
         sendEvent("OnMCMOpen");
     }
 
     /**
      * Tells the scripts that the menu is closed, as MCM's menu does with `OnMCMClose`. The menu ends the
-     * session of its mod before it.
+     * session of its mod before it. Nothing where they were told so as the menu minimized.
      */
     void McmStore::menuClosed()
     {
+        if (!std::exchange(_minimized, false)) {
+            sendEvent("OnMCMClose");
+        }
+    }
+
+    /**
+     * Tells the scripts that the menu is closed as it minimizes, as the player leaves it to see the game: a script that
+     * applies its values as MCM's menu closes applies the session's changes, which a Revert sets back.
+     */
+    void McmStore::menuMinimized()
+    {
+        if (std::exchange(_minimized, true)) {
+            return;
+        }
+        _changesApplied = _changesApplied || !_changes.empty();
         sendEvent("OnMCMClose");
+    }
+
+    /**
+     * Tells the scripts that the menu is opened again as it is shown, after it minimized.
+     */
+    void McmStore::menuRestored()
+    {
+        if (std::exchange(_minimized, false)) {
+            sendEvent("OnMCMOpen");
+        }
+    }
+
+    /**
+     * Tells the scripts that the menu closed and opened again after a Revert, where a minimize had them apply the
+     * changes it set back, so they apply the values set back.
+     */
+    void McmStore::reapplyReverted()
+    {
+        if (!_changesApplied) {
+            return;
+        }
+        _changesApplied = !_changes.empty();
+        sendReopened();
+    }
+
+    /**
+     * Tells the scripts that the menu closed and opened again, so they apply its values. While it is minimized they
+     * were told that it closed, and its Restore tells them that it opened: they are told that it closed alone, so the
+     * last they hear is still that it is closed.
+     */
+    void McmStore::sendReopened()
+    {
+        sendEvent("OnMCMClose");
+        if (!_minimized) {
+            sendEvent("OnMCMOpen");
+        }
     }
 
     /**
@@ -451,6 +504,7 @@ namespace mods_config::mcm
         _settings.clear();
         _colorOfPart.clear();
         _changes.clear();
+        _changesApplied = false;
         if (!_pickedKeys.empty()) {
             logger::info("The session of '{}' ends with {} keys picked for hotkeys, which are dropped", _modName, _pickedKeys.size());
         }
@@ -713,6 +767,7 @@ namespace mods_config::mcm
     {
         logger::info("Saved {} changes of '{}'", _changes.size(), _modName);
         _changes.clear();
+        _changesApplied = false;
         _saveFailure.clear();
         if (!_pickedKeys.empty()) {
             std::erase_if(_pickedKeys, [this](PickedKey& picked) {
@@ -730,8 +785,7 @@ namespace mods_config::mcm
                 logger::warn("MCM did not bind {} keys picked for hotkeys of '{}': its log says why", _pickedKeys.size(), _modName);
             }
         }
-        sendEvent("OnMCMClose");
-        sendEvent("OnMCMOpen");
+        sendReopened();
         waitForPauseMenu();
         _lastSave = 0;
         model::publishSaved(_modName, {});
@@ -823,6 +877,7 @@ namespace mods_config::mcm
         for (const auto& [setting, baseline] : changes | std::views::reverse) {
             change(*setting, baseline);
         }
+        reapplyReverted();
         _pickedKeys.clear();
         _saveFailure.clear();
         _lastSave.reset();
@@ -831,16 +886,20 @@ namespace mods_config::mcm
 
     /**
      * Sets one setting the player changed back to the value it had before, as discard does. It ends the last Save, as
-     * a set does. A color kept in sliders of its own sets back each of them the player changed.
+     * a set does. A color kept in sliders of its own sets back each of them the player changed, and the scripts are
+     * told once for them.
      */
     void McmStore::discard(const model::Setting& setting)
     {
         if (const auto* color = std::get_if<model::ColorPartsStorage>(&setting.storage)) {
+            const bool applied = std::exchange(_changesApplied, false);
             for (const auto* part : colorParts(*color)) {
                 if (part) {
                     discard(*part);
                 }
             }
+            _changesApplied = applied;
+            reapplyReverted();
             return;
         }
         const auto found = std::ranges::find(_changes, &setting, &Change::setting);
@@ -850,6 +909,7 @@ namespace mods_config::mcm
         const auto baseline = std::move(found->baseline);
         _changes.erase(found);
         change(setting, baseline);
+        reapplyReverted();
         _lastSave.reset();
         _saveFailure.clear();
         model::publishDiscarded(_modName, &setting);

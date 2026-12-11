@@ -99,7 +99,7 @@ What a row has beside its type:
 | Feature | How the menu handles it |
 | --- | --- |
 | A change is saved as it is made | As in MCM, and it is a change of the session until Keep accepts it or Revert sets it back, which runs its row's action and sends its event again. Its `applies` is `unknown`: see [MCM compatibility](architecture.md#mcm-compatibility) |
-| `OnMCMOpen`, `OnMCMClose` | As in MCM, and Keep sends `OnMCMClose` then `OnMCMOpen`, so a script that applies its properties as MCM's menu closes, as GCM does, applies the kept values |
+| `OnMCMOpen`, `OnMCMClose` | As in MCM, and Keep sends `OnMCMClose` then `OnMCMOpen`, so a script that applies its properties as MCM's menu closes, as GCM does, applies the kept values. A minimize sends `OnMCMClose` and its Restore `OnMCMOpen`, so the player sees the changes in the game; a menu closed while minimized sends no second `OnMCMClose`. A Revert after a minimize that applied changes sends `OnMCMClose` then `OnMCMOpen`, so the reverted values apply; while still minimized, a Revert or a Keep sends `OnMCMClose` alone, as its Restore sends `OnMCMOpen` |
 | `OnMCMMenuOpen`, `OnMCMMenuOpen\|<mod>`, `OnMCMMenuClose\|<mod>` | Sent as a mod is selected and left, also as the menu closes, where MCM's menu sends none |
 | `OnMCMSettingChange`, `OnMCMSettingChange\|<mod>` | As in MCM, after the action, as a change is made, and as Revert sets it back |
 | MCM's Papyrus functions: `GetModSetting*`, `SetModSetting*`, `RefreshMenu`, `IsInstalled`, `GetVersionCode` | MCM's own, which keep working. `RefreshMenu` refreshes MCM's menu alone, and this menu reads every value again by itself |

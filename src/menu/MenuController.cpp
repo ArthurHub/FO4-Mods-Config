@@ -318,7 +318,9 @@ namespace mods_config::menu
     /**
      * Hide the panel and show the offhand buttons in its place, or the other way round.
      * A panel that is shown again is put in front of the player, wherever it was left. The ray is on no row of a
-     * minimized panel, except while Adjust in world tunes the row's transform.
+     * minimized panel, except while Adjust in world tunes the row's transform. The MCM mods' scripts are told that the
+     * menu closed as it minimizes and opened as it is shown again, so one that applies its values as MCM's menu closes
+     * applies the changes the player minimized to see.
      */
     void MenuController::setMinimized(const bool minimized)
     {
@@ -330,6 +332,11 @@ namespace mods_config::menu
         }
         _port.setPanelShown(!minimized);
         _port.setMinimizedShown(minimized && !isAdjusting());
+        if (minimized && !_minimized) {
+            _store.menuMinimized();
+        } else if (!minimized && _minimized) {
+            _store.menuRestored();
+        }
         _minimized = minimized;
     }
 

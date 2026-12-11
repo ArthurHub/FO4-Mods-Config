@@ -54,8 +54,9 @@ namespace mods_config::mcm
      * reads as the value it was set to until its script has it, for `PROPERTY_WAIT_FRAMES` frames at most.
      * It sends the events MCM's menu sends, so a script acts on this menu as on MCM's: the menu opened and
      * closed, a mod shown and left, and a setting changed. A Save tells them that the menu closed and opened
-     * again, so a script that applies its values as MCM's menu closes applies the saved ones. They are sent with
-     * `sendEvent`. After a Save of a
+     * again, so a script that applies its values as MCM's menu closes applies the saved ones. So does a minimize and
+     * the Restore after it, and a Revert after a minimize; while minimized, a Save or a Revert tells them only that
+     * it closed. They are sent with `sendEvent`. After a Save of a
      * session that wrote a ModSetting, the pause menu is told as opened and closed, with `sendPauseMenuEvents`,
      * once MCM's file has what it wrote: `frameUpdate` waits for it.
      * The `CallFunction` and the `CallGlobalFunction` of a button are run with `callFunction`, and so are
@@ -75,6 +76,8 @@ namespace mods_config::mcm
 
         void menuOpened();
         void menuClosed();
+        void menuMinimized();
+        void menuRestored();
         void frameUpdate();
 
         void open(const model::Mod& mod) override;
@@ -211,6 +214,8 @@ namespace mods_config::mcm
         bool write(const model::Setting& setting, const model::Value& value);
         void written(const model::Setting& setting, const model::Value& value) const;
         void waitForPauseMenu();
+        void reapplyReverted();
+        void sendReopened();
 
         // MCM's folder, which is `Data\MCM` in the game. With none no ModSetting is available
         std::filesystem::path _mcmFolder;
@@ -294,6 +299,13 @@ namespace mods_config::mcm
         // the last Save, until the next change or Discard: none of its changes takes effect after a restart that
         // the store knows of
         std::optional<std::size_t> _lastSave;
+
+        // the menu is minimized: the scripts were told that it closed, and are told that it opened as it is shown again
+        bool _minimized = false;
+
+        // a minimize had the scripts apply changes of the session, until its Save or end: a Revert has them apply the
+        // values it sets back
+        bool _changesApplied = false;
 
         /**
          * The ModSettings Saves wrote whose pause menu's events wait for MCM to write them: the text MCM writes for

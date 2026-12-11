@@ -330,7 +330,7 @@ The host bridges to MCM rather than replacing it: MCM stays installed and owns i
 
 - The host and config specs don't require MCM; MCM mods appear only with MCM installed. A mod with both a config spec and an MCM menu is listed by its config spec ([Required metadata](schema.md#required-metadata)).
 - The bridge reads each `config.json` and its default settings, writes ModSettings only through `MCM.SetModSetting*` (never MCM's files) so MCM's memory and file agree, and reads and writes globals and script properties directly, as MCM does.
-- It sends `OnMCMSettingChange|ModName` on each change and Revert, and MCM's menu open and close events as the menu opens and closes and as an MCM mod is shown and left. Keep sends `OnMCMClose` then `OnMCMOpen`, for a script that applies its values as MCM's menu closes.
+- It sends `OnMCMSettingChange|ModName` on each change and Revert, and MCM's menu open and close events as the menu opens and closes and as an MCM mod is shown and left. Keep sends `OnMCMClose` then `OnMCMOpen`, for a script that applies its values as MCM's menu closes. So does a minimize and its Restore, one each, and a Revert after a minimize.
 - `MCM.RefreshMenu()` can't be observed, so the bridge rereads MCM's settings file whenever another page of the mod is shown. MCM dispatches hotkeys; on flat the menu picks their keys, and in VR shows them read-only.
 
 MCM changes keep MCM's timing, so scripts get them in MCM's order, but they are session changes with the Save bar and the dialog; the status counts them as made, not saved.

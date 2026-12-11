@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Config.h"
+#include "TestEvents.h"
 #include "TestFiles.h"
 #include "TestMenuPort.h"
 #include "core/common/CommonUtils.h"
@@ -402,6 +403,30 @@ TEST_CASE("MenuController: walking away from the panel minimizes the menu")
     menu.frame();
     CHECK(menu.controller.isMinimized());
     CHECK(menu.port.take() == Calls{ "hidePanel", "showMinimized" });
+}
+
+TEST_CASE("MenuController: the MCM mods' scripts are told that the menu closed as it minimizes, and opened as it is shown again")
+{
+    Menu menu;
+    test_events::TestEvents events;
+    menu.openAtMyMod();
+    events.sent.clear();
+
+    menu.controller.requestMinimize();
+    menu.frame();
+    CHECK(events.sent == std::vector<std::string>{ "OnMCMClose" });
+
+    events.sent.clear();
+    menu.controller.requestRestore();
+    menu.frame();
+    CHECK(events.sent == std::vector<std::string>{ "OnMCMOpen" });
+
+    // a menu that closes minimized is not told closed again
+    menu.controller.requestMinimize();
+    menu.frame();
+    events.sent.clear();
+    menu.controller.close();
+    CHECK(events.sent.empty());
 }
 
 TEST_CASE("MenuController: a client's request to read again reads the values of the mod that is shown, by its name in any case, and of no other")
