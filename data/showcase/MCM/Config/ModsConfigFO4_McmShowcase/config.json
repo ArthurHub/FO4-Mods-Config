@@ -1227,6 +1227,15 @@
         },
         {
           "type": "text",
+          "text": "An image drawn as vectors, of 160 by 64: a white ring, and a grey square with a green triangle in it. Its shapes are drawn at twice their size, so their edges stay sharp."
+        },
+        {
+          "type": "image",
+          "libName": "ModsConfigFO4_McmShowcase",
+          "className": "Drawing"
+        },
+        {
+          "type": "text",
           "text": "An image with a width and a height in its row."
         },
         {

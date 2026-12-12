@@ -1058,7 +1058,7 @@ TEST_CASE("McmLoader: the mod's own MCM showcase is loaded")
             }
         }
     }
-    CHECK(images == Lines{ "image of 256 by 64", "image of 690 by 43.125", "image of 64 by 64", "image of 256 by 64", "image" });
+    CHECK(images == Lines{ "image of 256 by 64", "image of 690 by 43.125", "image of 64 by 64", "image of 160 by 64", "image of 256 by 64", "image" });
 }
 
 TEST_CASE("McmLoader: the dropdownFiles of the MCM showcase list the files of its own config folder, in the game it is installed in")

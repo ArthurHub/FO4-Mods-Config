@@ -1,10 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "TestSwf.h"
+#include "core/common/CommonUtils.h"
 #include "mcm/SwfImages.h"
 
 using namespace mods_config;
+using test_swf::Path;
 using test_swf::Pixel;
+using test_swf::Place;
+using test_swf::Point;
 using test_swf::SwfBuilder;
 
 namespace
@@ -192,7 +196,7 @@ TEST_CASE("SwfImages: an image that is not a stored bitmap says what it is")
     swf.symbol(6, "Drawing");
     swf.symbol(7, "Photo");
 
-    CHECK(errorOf(swf, "Vectors") == "An image that is drawn as vectors, which is not read");
+    CHECK(errorOf(swf, "Vectors") == "The class shows nothing that is read");
     CHECK(errorOf(swf, "Animated") == "An animated image, which is not read");
     CHECK(errorOf(swf, "Drawing") == "A sprite of 2 parts, which is not read");
     CHECK(errorOf(swf, "Photo") == "A JPEG image, which is not read");
@@ -236,4 +240,218 @@ TEST_CASE("SwfImages: a bitmap whose data is cut is not read, and the others of 
     CHECK(imageOf(swf, "Good").pixels->rgba == rgbaOf({ RED }));
     CHECK(errorOf(swf, "NoData") == "The bitmap cannot be decompressed");
     CHECK(errorOf(swf, "Cut") == "A bitmap of 0 by 0 pixels is not read");
+}
+
+namespace
+{
+    /**
+     * A pixel of an image's pixels, by its column and row.
+     */
+    Pixel pixelAt(const model::Image& image, const std::uint32_t x, const std::uint32_t y)
+    {
+        const auto* rgba = image.pixels->rgba.data() + (static_cast<std::size_t>(y) * image.pixels->width + x) * 4;
+        return Pixel{ rgba[0], rgba[1], rgba[2], rgba[3] };
+    }
+
+    bool same(const Pixel& left, const Pixel& right)
+    {
+        return left.red == right.red && left.green == right.green && left.blue == right.blue && left.alpha == right.alpha;
+    }
+
+    /**
+     * A square of a size in pixels from the origin, filled with the shape's first fill on the right of its edges.
+     */
+    Path square(const float size)
+    {
+        return Path{ .fill1 = 1, .points = { { 0, 0 }, { size, 0 }, { size, size }, { 0, size } } };
+    }
+}
+
+TEST_CASE("SwfImages: a sprite of shapes of colors is drawn, each where it is placed, at twice its size")
+{
+    SwfBuilder swf;
+    swf.vectorShape(1, { test_swf::solidFill(RED) }, { square(4) });
+    swf.vectorShape(2, { test_swf::solidFill(BLUE) }, { square(4) });
+    swf.spriteOf(3, { Place{ .character = 1 }, Place{ .character = 2, .x = 6 } });
+    swf.symbol(3, "Drawing");
+
+    const auto image = imageOf(swf, "Drawing");
+
+    CHECK(common::fEqual(image.width, 10.0f));
+    CHECK(common::fEqual(image.height, 4.0f));
+    CHECK(image.pixels->width == 20);
+    CHECK(image.pixels->height == 8);
+    CHECK(same(pixelAt(image, 1, 1), RED));
+    CHECK(same(pixelAt(image, 7, 7), RED));
+    CHECK(pixelAt(image, 9, 3).alpha == 0);
+    CHECK(same(pixelAt(image, 12, 4), BLUE));
+    CHECK(same(pixelAt(image, 19, 7), BLUE));
+}
+
+TEST_CASE("SwfImages: a shape of colors that is a class of its own is drawn")
+{
+    SwfBuilder swf;
+    swf.vectorShape(1, { test_swf::solidFill(GREEN) }, { square(3) });
+    swf.symbol(1, "Square");
+
+    const auto image = imageOf(swf, "Square");
+
+    CHECK(common::fEqual(image.width, 3.0f));
+    CHECK(same(pixelAt(image, 2, 2), GREEN));
+}
+
+TEST_CASE("SwfImages: a part that is placed deeper is drawn over the ones before it")
+{
+    SwfBuilder swf;
+    swf.vectorShape(1, { test_swf::solidFill(RED) }, { square(4) });
+    swf.vectorShape(2, { test_swf::solidFill(GREEN) }, { square(2) });
+    swf.spriteOf(3, { Place{ .character = 1 }, Place{ .character = 2, .x = 1, .y = 1 } });
+    swf.symbol(3, "Drawing");
+
+    const auto image = imageOf(swf, "Drawing");
+
+    CHECK(same(pixelAt(image, 0, 0), RED));
+    CHECK(same(pixelAt(image, 4, 4), GREEN));
+}
+
+TEST_CASE("SwfImages: a sprite's scale and color transform change what it places")
+{
+    SwfBuilder swf;
+    swf.vectorShape(1, { test_swf::solidFill(RED) }, { square(4) });
+    swf.spriteOf(2, { Place{ .character = 1, .scale = 0.5f, .multiply = std::array{ 0.5f, 1.0f, 1.0f, 0.5f } } });
+    swf.symbol(2, "Faded");
+
+    const auto image = imageOf(swf, "Faded");
+
+    CHECK(common::fEqual(image.width, 2.0f));
+    CHECK(image.pixels->width == 4);
+    CHECK(same(pixelAt(image, 1, 1), Pixel{ 128, 0, 0, 128 }));
+}
+
+TEST_CASE("SwfImages: a path whose fill is on its other side is a hole in the area around it")
+{
+    SwfBuilder swf;
+    // the inner square runs the same way as the outer one, with the fill on its outside
+    swf.vectorShape(1, { test_swf::solidFill(RED) }, { square(6), Path{ .fill0 = 1, .points = { { 2, 2 }, { 4, 2 }, { 4, 4 }, { 2, 4 } } } });
+    swf.symbol(1, "Frame");
+
+    const auto image = imageOf(swf, "Frame");
+
+    CHECK(same(pixelAt(image, 1, 1), RED));
+    CHECK(pixelAt(image, 6, 6).alpha == 0);
+    CHECK(same(pixelAt(image, 10, 10), RED));
+}
+
+TEST_CASE("SwfImages: two paths of one fill that overlap leave their overlap empty, as Flash fills them")
+{
+    SwfBuilder swf;
+    swf.vectorShape(1, { test_swf::solidFill(RED) }, { square(4), Path{ .fill1 = 1, .points = { { 2, 2 }, { 6, 2 }, { 6, 6 }, { 2, 6 } } } });
+    swf.symbol(1, "Overlap");
+
+    const auto image = imageOf(swf, "Overlap");
+
+    CHECK(same(pixelAt(image, 1, 1), RED));
+    CHECK(pixelAt(image, 6, 6).alpha == 0);
+    CHECK(same(pixelAt(image, 10, 10), RED));
+}
+
+TEST_CASE("SwfImages: the bitmap of a class's member is found before the class's own shapes")
+{
+    SwfBuilder swf;
+    swf.vectorShape(1, { test_swf::solidFill(GREEN) }, { square(4) });
+    swf.spriteOf(2, { Place{ .character = 1 } });
+    swf.bitmap(3, 1, 1, { RED });
+    swf.symbol(2, "Logo");
+    swf.symbol(3, "Logo_bitmap");
+
+    CHECK(imageOf(swf, "Logo").pixels->rgba == rgbaOf({ RED }));
+}
+
+TEST_CASE("SwfImages: a sprite that places itself, or more parts than are read, is not walked for ever")
+{
+    SwfBuilder swf;
+    swf.vectorShape(1, { test_swf::solidFill(RED) }, { square(1) });
+    const std::vector twenty(20, Place{ .character = 2 });
+    swf.spriteOf(2, twenty);
+    // four sprites, each placing the one before twenty times: 160,000 squares
+    swf.spriteOf(3, std::vector(20, Place{ .character = 1 }));
+    swf.spriteOf(4, std::vector(20, Place{ .character = 3 }));
+    swf.spriteOf(5, std::vector(20, Place{ .character = 4 }));
+    swf.spriteOf(6, std::vector(20, Place{ .character = 5 }));
+    swf.symbol(2, "Itself");
+    swf.symbol(6, "Many");
+
+    CHECK(errorOf(swf, "Itself") == "The image has a part that is not read");
+    CHECK(errorOf(swf, "Many") == "An image of more parts than are read");
+}
+
+TEST_CASE("SwfImages: a curved edge bends toward its control point")
+{
+    SwfBuilder swf;
+    // a quarter of a round square: the curve passes (6, 6), the middle of its corner
+    swf.vectorShape(1, { test_swf::solidFill(BLUE) }, { Path{ .fill1 = 1, .points = { { 0, 0 }, { 8, 0 }, Point{ .x = 0, .y = 8, .control = std::pair(8.0f, 8.0f) } } } });
+    swf.symbol(1, "Curve");
+
+    const auto image = imageOf(swf, "Curve");
+
+    CHECK(common::fEqual(image.width, 8.0f));
+    CHECK(common::fEqual(image.height, 8.0f));
+    CHECK(same(pixelAt(image, 10, 10), BLUE));
+    CHECK(pixelAt(image, 14, 14).alpha == 0);
+    CHECK(pixelAt(image, 15, 15).alpha == 0);
+}
+
+TEST_CASE("SwfImages: a pixel that an edge of a drawing crosses is covered in part")
+{
+    SwfBuilder swf;
+    // 1.25 pixels wide is 2.5 pixels of the drawing
+    swf.vectorShape(1, { test_swf::solidFill(RED) }, { Path{ .fill1 = 1, .points = { { 0, 0 }, { 1.25f, 0 }, { 1.25f, 2 }, { 0, 2 } } } });
+    swf.symbol(1, "Thin");
+
+    const auto image = imageOf(swf, "Thin");
+
+    CHECK(image.pixels->width == 3);
+    CHECK(pixelAt(image, 1, 1).alpha == 255);
+    const auto edge = pixelAt(image, 2, 1);
+    CHECK(edge.red == 255);
+    CHECK(edge.alpha >= 127);
+    CHECK(edge.alpha <= 128);
+}
+
+TEST_CASE("SwfImages: a drawing is drawn without its text, whose font is not read")
+{
+    SwfBuilder swf;
+    swf.vectorShape(1, { test_swf::solidFill(RED) }, { square(4) });
+    // a text field, which is read by its number alone
+    swf.tag(37, { 2, 0 });
+    swf.spriteOf(3, { Place{ .character = 1 }, Place{ .character = 2, .x = 10, .y = 10 } });
+    swf.spriteOf(4, { Place{ .character = 2 } });
+    swf.symbol(3, "Titled");
+    swf.symbol(4, "TextAlone");
+
+    const auto image = imageOf(swf, "Titled");
+
+    CHECK(common::fEqual(image.width, 4.0f));
+    CHECK(common::fEqual(image.height, 4.0f));
+    CHECK(same(pixelAt(image, 7, 7), RED));
+    CHECK(errorOf(swf, "TextAlone") == "The class shows nothing that is read");
+}
+
+TEST_CASE("SwfImages: a drawing with a gradient, lines or a mask says what it has")
+{
+    SwfBuilder swf;
+    swf.vectorShape(1, { test_swf::gradientFill(RED, BLUE) }, { square(4) });
+    swf.vectorShape(2, { test_swf::solidFill(RED) }, { Path{ .fill1 = 1, .points = square(4).points, .line = 1 } }, { GREEN });
+    swf.vectorShape(3, { test_swf::solidFill(RED) }, { square(4) });
+    swf.spriteOf(6, { Place{ .character = 3, .mask = true }, Place{ .character = 3 } });
+    swf.spriteOf(7, { Place{ .character = 3 }, Place{ .character = 99 } });
+    swf.symbol(1, "Gradient");
+    swf.symbol(2, "Lines");
+    swf.symbol(6, "Masked");
+    swf.symbol(7, "Missing");
+
+    CHECK(errorOf(swf, "Gradient") == "An image with a gradient, which is not read");
+    CHECK(errorOf(swf, "Lines") == "An image with lines, which is not read");
+    CHECK(errorOf(swf, "Masked") == "An image with a mask, which is not read");
+    CHECK(errorOf(swf, "Missing") == "The image has a part that is not read");
 }

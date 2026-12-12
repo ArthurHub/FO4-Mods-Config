@@ -5,12 +5,13 @@
 MCM's menu makes an object of the class an image row names, and shows it only where it is a MovieClip.
 So each image is what a Flash editor stores for a bitmap that is put on the stage of a movie clip: the
 bitmap, a shape that is filled with it, a sprite that places the shape, and a class of the sprite that
-extends MovieClip.
+extends MovieClip. The drawing is a movie clip of shapes drawn as vectors, each filled with colors.
 
 The file is checked in beside the showcase's config.json. Run this again to change an image, and say
 in the config what the new one shows.
 """
 
+import math
 import struct
 import zlib
 from pathlib import Path
@@ -26,6 +27,7 @@ TAG_SET_BACKGROUND_COLOR = 9
 TAG_PLACE_OBJECT2 = 26
 TAG_DEFINE_BITS_LOSSLESS2 = 36
 TAG_DEFINE_SPRITE = 39
+TAG_DEFINE_SHAPE3 = 32
 TAG_FILE_ATTRIBUTES = 69
 TAG_SYMBOL_CLASS = 76
 TAG_DO_ABC = 82
@@ -106,11 +108,76 @@ def bitmap_shape(character, bitmap_character, bitmap_width, bitmap_height, width
     return tag(TAG_DEFINE_SHAPE, body + records.to_bytes())
 
 
-def sprite(character, shape_character):
-    """A movie clip of one frame that places a shape."""
+def moved(x, y):
+    """A matrix that moves by a number of pixels."""
+    x, y = x * TWIPS, y * TWIPS
+    count = bits_for(x, y)
+    return Bits().add(0, 1).add(0, 1).add(count, 5).add(x & (1 << count) - 1, count).add(y & (1 << count) - 1, count).to_bytes()
+
+
+def sprite(character, shape_character, *more):
+    """A movie clip of one frame that places a shape at the origin, and more shapes, each as (shape, x, y)."""
     has_character_and_matrix = 0x06
-    place = tag(TAG_PLACE_OBJECT2, struct.pack("<BHH", has_character_and_matrix, 1, shape_character) + matrix())
-    return tag(TAG_DEFINE_SPRITE, struct.pack("<HH", character, 1) + place + tag(TAG_SHOW_FRAME) + tag(TAG_END))
+    places = [(shape_character, 0, 0)] + list(more)
+    body = struct.pack("<HH", character, 1)
+    for depth, (placed, x, y) in enumerate(places, 1):
+        body += tag(TAG_PLACE_OBJECT2, struct.pack("<BHH", has_character_and_matrix, depth, placed) + (moved(x, y) if (x, y) != (0, 0) else matrix()))
+    return tag(TAG_DEFINE_SPRITE, body + tag(TAG_SHOW_FRAME) + tag(TAG_END))
+
+
+def vector_shape(character, colors, paths):
+    """A shape of colors with an alpha, drawn of paths. Each path is (fill0, fill1, points): the fills on each side
+    of its edges by their number from 1, and its points in pixels, closed back to the first. A point is (x, y), or
+    (x, y, control_x, control_y) for a curve to it."""
+    twips = [[tuple(round(value * TWIPS) for value in point) for point in points] for _, _, points in paths]
+    every = [value for points in twips for point in points for value in point]
+    body = struct.pack("<H", character) + rect(max(every[0::2] + [1]), max(every[1::2] + [1]))
+    body += bytes((len(colors),)) + b"".join(bytes((0,) + color) for color in colors) + bytes((0,))
+
+    style_bits = 4
+    records = Bits().add(style_bits, 4).add(0, 4)
+
+    def edge(*deltas, general=False):
+        """The moves of an edge, after the number of their bits: 17 at most, and 2 at least."""
+        count = max(bits_for(*deltas), 2)
+        assert count <= 17
+        records.add(count - 2, 4)
+        if general:
+            # a line that moves across and down, and not only one of them
+            records.add(1, 1)
+        for delta in deltas:
+            records.add(delta & (1 << count) - 1, count)
+
+    for (fill0, fill1, _), points in zip(paths, twips):
+        start_x, start_y = points[0][:2]
+        move_bits = bits_for(start_x, start_y)
+        # a change of style that moves to the path's start and sets its fills
+        records.add(0b000111, 6).add(move_bits, 5).add(start_x & (1 << move_bits) - 1, move_bits).add(start_y & (1 << move_bits) - 1, move_bits)
+        records.add(fill0, style_bits).add(fill1, style_bits)
+        x, y = start_x, start_y
+        for point in points[1:] + [points[0][:2]]:
+            if len(point) == 4:
+                to_x, to_y, control_x, control_y = point
+                records.add(0b10, 2)
+                edge(control_x - x, control_y - y, to_x - control_x, to_y - control_y)
+            else:
+                to_x, to_y = point
+                records.add(0b11, 2)
+                edge(to_x - x, to_y - y, general=True)
+            x, y = to_x, to_y
+    records.add(0, 6)
+    return tag(TAG_DEFINE_SHAPE3, body + records.to_bytes())
+
+
+def circle(center_x, center_y, radius):
+    """The points of a circle as eight curves, from its right going down."""
+    points = [(center_x + radius, center_y)]
+    control = radius / math.cos(math.pi / 8)
+    for step in range(1, 9):
+        angle, middle = step * math.pi / 4, (step - 0.5) * math.pi / 4
+        points.append((center_x + radius * math.cos(angle), center_y + radius * math.sin(angle),
+                       center_x + control * math.cos(middle), center_y + control * math.sin(middle)))
+    return points
 
 
 def movie_clip_class(name):
@@ -196,6 +263,16 @@ def main():
         tags.append(bitmap_shape(first + 1, first, bitmap_width, bitmap_height, width, height))
         tags.append(sprite(first + 2, first + 1))
         classes.append((first + 2, name))
+
+    # the drawing, 160 by 64: a white ring, and beside it a grey square with a green triangle in it. A fill is on
+    # the right of an edge as it runs, the second, and the first on its left: the ring's hole and the triangle
+    # run the way their outer paths do, so the fill outside them is their first
+    first = len(images) * 3 + 1
+    white, grey, green = (255, 255, 255, 255), (102, 102, 102, 255), (10, 250, 120, 255)
+    tags.append(vector_shape(first, [white], [(0, 1, circle(32, 32, 32)), (1, 0, circle(32, 32, 20))]))
+    tags.append(vector_shape(first + 1, [grey, green], [(0, 1, [(0, 0), (64, 0), (64, 64), (0, 64)]), (1, 2, [(32, 8), (56, 52), (8, 52)])]))
+    tags.append(sprite(first + 2, first, (first + 1, 96, 0)))
+    classes.append((first + 2, "Drawing"))
     tags += [movie_clip_class(name) for _, name in classes]
     tags += [symbols(classes), tag(TAG_SHOW_FRAME), tag(TAG_END)]
 

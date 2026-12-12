@@ -31,7 +31,7 @@ MCM mods show while `mcm_vr.dll` is loaded (found by name). The menu calls only 
 | `section` | As in MCM: its text without tags, as a heading |
 | `spacer` | As in MCM, with its `numLines`. A `height` in pixels is not read: the spacer is one line |
 | `text` | As in MCM, with `<br>`, `<p align>`, `<font size color>`, `<b>`, `<i>`, `<u>` and entities when its `html` is on. A text that is both bold and italic is bold. Its `align` is not read: the one config that has it says the same in a `<p align>` |
-| `image` | Its bitmap, read from the mod's `lib.swf`, at the size MCM's menu shows it. One drawn as vectors, a JPEG or one that is animated is a row that says an image is there. `width` and `height` are not used, as in MCM's menu |
+| `image` | Its bitmap, read from the mod's `lib.swf`, at the size MCM's menu shows it. One drawn as vectors, as Baka Fullscreen Pip-Boy's, is drawn from its shapes filled with colors, at twice that size so it stays sharp; its text is left out, as Baka Wait Anywhere's title, as its font is not read. A JPEG, an animated one, and a drawing with a gradient, lines or a mask is a row that says an image is there. `width` and `height` are not used, as in MCM's menu |
 | `switcher` | As in MCM |
 | `hiddenSwitcher` | As in MCM: never shown, and controls its group |
 | `slider` | As in MCM, with its `min`, `max` and `step` |

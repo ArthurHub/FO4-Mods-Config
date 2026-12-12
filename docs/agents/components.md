@@ -106,7 +106,7 @@ Nothing in `src/ui/` touches the game, so the tests draw it. Looks follow the [d
 | **MCM events** | [src/mcm/McmEvents.cpp](../../src/mcm/McmEvents.cpp) | `sendEvent` (MCM external events to Papyrus) and `sendPauseMenuEvents`. |
 | **MCM game texts** | [src/mcm/McmGameTexts.h](../../src/mcm/McmGameTexts.h) / [.cpp](../../src/mcm/McmGameTexts.cpp) | `readGameTexts`: a row's `textFrom…` / `helpFrom…` read from forms and properties. |
 | **FallUI translations** | [src/mcm/FallUITranslations.h](../../src/mcm/FallUITranslations.h) / [.cpp](../../src/mcm/FallUITranslations.cpp) | Re-implements the translation that FallUI's `lib.swf` code does, since the menu runs no mod code. Applied before the game's translations. |
-| **SWF images** | [src/mcm/SwfImages.h](../../src/mcm/SwfImages.h) / [.cpp](../../src/mcm/SwfImages.cpp) | Lossless bitmaps out of a `lib.swf` by class name, without Flash. |
+| **SWF images** | [src/mcm/SwfImages.h](../../src/mcm/SwfImages.h) / [.cpp](../../src/mcm/SwfImages.cpp) | An image out of a `lib.swf` by class name, without Flash: a lossless bitmap, or a class that shows none drawn from its solid-filled shapes (a small scanline rasterizer at 2×). A class that shows a bitmap anywhere takes the bitmap path, so a bitmap mixed with shapes is still refused. |
 | **MCM config images** | [src/mcm/McmConfigImages.h](../../src/mcm/McmConfigImages.h) / [.cpp](../../src/mcm/McmConfigImages.cpp) | An MCM image row's picture at MCM's size; `loadMain` for M8r intro logos (2/3 size). |
 
 ## Game access

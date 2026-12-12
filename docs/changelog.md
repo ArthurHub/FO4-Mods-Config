@@ -1,6 +1,7 @@
 ## v1.2.1
 
 - An MCM mod that applies its settings as MCM's menu closes now applies your changes as you minimize the menu, so you see them in the game before you Keep. Revert after that puts the old values back in the game too.
+- An MCM mod's image drawn as vectors, as Baka Fullscreen Pip-Boy's, is shown: its shapes are drawn with their colors, without the text in it, as Baka Wait Anywhere's title.
 
 ## v1.2.0
 
