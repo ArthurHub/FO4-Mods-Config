@@ -93,7 +93,7 @@ namespace mods_config::ui
     /**
      * The row of a hotkey at the cursor: its text, and the key it is bound to in a box as wide as its name, where a
      * control ends, with its slot after it. A hotkey with no key says `None`, and a picked key is pending, in amber, with
-     * the warning mark while another hotkey holds it.
+     * the Save mark, as it is bound when a Save writes it, and the warning mark while another hotkey holds it.
      * While a key can be bound, a press on the box waits for the next key pressed, a press on the slot discards the
      * picked key or clears the key, and the keys of this frame are taken here, also while the row is scrolled out. Else
      * the row is disabled, as a row that cannot be edited is, with the look of a row under the ray for its help.
@@ -170,7 +170,7 @@ namespace mods_config::ui
             boxLeft - look().space3,
             hotkey.text,
             hotkey.textRuns,
-            { .pending = pending, .applies = model::Applies::Unknown, .mark = held ? controls::Mark::Warning : controls::Mark::None },
+            { .pending = pending, .applies = model::Applies::Save, .mark = held ? controls::Mark::Warning : controls::Mark::None },
             query);
         if (hasSlot) {
             controls::drawButtonFrame(slotBox, onSlot, onSlot && slotHeld && row.held);
@@ -185,7 +185,8 @@ namespace mods_config::ui
         if (!row.pointed) {
             return std::nullopt;
         }
-        PointedRow pointed{ .text = hotkey.text, .help = {} };
+        // a picked key is bound as a Save writes it
+        PointedRow pointed{ .text = hotkey.text, .help = {}, .applies = pending ? std::optional(model::Applies::Save) : std::nullopt };
         if (!stored.available) {
             pointed.help = std::move(stored.reason);
         } else if (!editable) {

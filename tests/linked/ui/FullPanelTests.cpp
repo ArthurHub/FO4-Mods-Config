@@ -1936,6 +1936,7 @@ TEST_CASE("FullPanel: a press on a hotkey's row waits for a key, which waits for
     pressKeys({ { .keyCode = 0x79, .modifiers = 0 } });
     point(panel, pageRow(0));
     CHECK(panel.helpLine().text() == "Open the menu: F10 opens this menu, so it can't be a hotkey's key. Press another.");
+    CHECK(panel.helpLine().tag().empty());
 
     // and the left and right mouse buttons, which MCM runs no hotkey on
     pressKeys({ { .keyCode = 256, .modifiers = 0 } });
@@ -1950,6 +1951,9 @@ TEST_CASE("FullPanel: a press on a hotkey's row waits for a key, which waits for
     CHECK(store.isHotkeyDirty(open));
     CHECK(store.dirtyCount() == 1);
     CHECK(model::unsavedChanges(panel.mods()[0].frontPage, store, false) == 1);
+    // it is bound as a Save writes it, which the help line's tag says
+    point(panel, pageRow(0));
+    CHECK(panel.helpLine().tag() == "Save");
 
     // its slot discards it, back to its key
     point(panel, resetButton(0));
