@@ -7,7 +7,7 @@
 
 The menu stands in the world and never pauses the game, so you see and feel your changes while it is open. It shows the MCM menus you already have, and edits the config files of mods that ship a config spec for it, such as FRIK and Immersive Flashlight VR. A mod that supports it shows each change live, as you make it. It is an F4SE plugin (`ModsConfigFO4VR.dll`) built on the [FO4 Common Framework](https://github.com/ArthurHub/FO4-CommonFramework).
 
-Flat Fallout 4 has the same menu, **Mods Config FO4** (`ModsConfigFO4.dll`), built from the same source: a window on the screen, opened with Home or from the pause menu.
+Flat Fallout 4 has the same menu, **Mods Config FO4** (`ModsConfigFO4.dll`), built from the same source: a window on the screen, opened with Home or from the pause menu. [Watch its showcase video on YouTube](https://youtu.be/HxpURFYxVQ0).
 
 ![The menu in the game, on its front page](docs/assets/mods-config-front-page.jpg)
 

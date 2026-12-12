@@ -89,7 +89,7 @@ The menu comes in English, German, French, Spanish, Italian, Polish, Brazilian P
 
 ## Flat Fallout 4
 
-Mods Config FO4 runs in Fallout 4 1.10.163, 1.10.984 and 1.11.240. The menu is a window on the screen, and the game keeps running behind it.
+Mods Config FO4 runs in Fallout 4 1.10.163, 1.10.984 and 1.11.240. The menu is a window on the screen, and the game keeps running behind it. [Watch its showcase video on YouTube](https://youtu.be/HxpURFYxVQ0).
 
 - **Open / Close:** press **Home**, or on a gamepad press **A** while the left stick is pressed in. It also restores a minimized menu. The **Panel** page sets other keys, with Ctrl, Alt or Shift, and another gamepad button or chord, as **LB** + **RB** + **Back**.
 - **From the pause menu:** **Settings**, then **MODS CONFIG FO4**, last in the list. The pause menu stays open behind the menu, and closing the menu returns to it. **Pause menu entry**, on the **Panel** page, takes the entry away, after a restart of the game.
